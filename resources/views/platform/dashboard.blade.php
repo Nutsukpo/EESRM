@@ -42,7 +42,10 @@
             </a>
         </div>
 
-            <div class="mt-3">
+            <div class="mt-3 d-flex flex-wrap gap-2">
+                <a href="{{ route('platform.applications.index') }}" class="btn btn-warning">
+                    Restaurant Applications ({{ $statistics['pending_restaurants'] }})
+                </a>
                 <a href="{{ route('platform.restaurants.index') }}" class="btn btn-success">
                     Manage restaurants
                 </a>
@@ -61,6 +64,12 @@
                 <a href="{{ route('platform.payments.revenue') }}" class="btn btn-outline-primary">
                     Revenue overview
                 </a>
+                <a href="{{ route('platform.subscription-plans.index') }}" class="btn btn-outline-dark">
+                    Subscription plans
+                </a>
+                <a href="{{ route('platform.subscription-payments.index') }}" class="btn btn-outline-success">
+                    Subscription payment reviews
+                </a>
             </div>
             <p class="text-secondary mb-0">
                 Overview of all restaurants operating on EES Restaurant Manager.
@@ -70,7 +79,9 @@
         <div class="row g-3 mb-4">
             @foreach ([
                 ['Restaurants', $statistics['restaurants']],
+                ['Pending applications', $statistics['pending_restaurants']],
                 ['Active restaurants', $statistics['active_restaurants']],
+                ['Rejected applications', $statistics['rejected_restaurants']],
                 ['Suspended restaurants', $statistics['suspended_restaurants']],
                 ['Registered users', $statistics['users']],
                 ['Restaurant owners', $statistics['owners']],
@@ -111,7 +122,8 @@
                                     <td>{{ $business->owner_name ?? 'Not assigned' }}</td>
                                     <td>{{ $business->owner_email ?? '—' }}</td>
                                     <td>
-                                        <span class="badge {{ $business->status === 'active' ? 'text-bg-success' : 'text-bg-secondary' }}">
+                                        {{-- application status badge --}}
+                                        <span class="badge {{ $business->status === 'active' ? 'text-bg-success' : ($business->status === 'pending' ? 'text-bg-warning' : ($business->status === 'rejected' ? 'text-bg-danger' : 'text-bg-secondary')) }}">
                                             {{ ucfirst($business->status) }}
                                         </span>
                                     </td>

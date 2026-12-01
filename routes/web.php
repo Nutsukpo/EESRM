@@ -70,6 +70,25 @@ Route::prefix('platform')->name('platform.')->group(function () {
             Route::patch('/restaurants/{business}/status', [\App\Http\Controllers\Platform\RestaurantController::class, 'updateStatus'])
                 ->name('restaurants.status');
 
+            Route::get('/restaurants/{business}/subscription', [\App\Http\Controllers\Platform\SubscriptionController::class, 'create'])
+                ->name('subscriptions.assign');
+
+            Route::post('/restaurants/{business}/subscription', [\App\Http\Controllers\Platform\SubscriptionController::class, 'store'])
+                ->name('subscriptions.store');
+
+
+            Route::get('/applications', [\App\Http\Controllers\Platform\RestaurantApplicationController::class, 'index'])
+                ->name('applications.index');
+
+            Route::get('/applications/{business}', [\App\Http\Controllers\Platform\RestaurantApplicationController::class, 'show'])
+                ->name('applications.show');
+
+            Route::patch('/applications/{business}/approve', [\App\Http\Controllers\Platform\RestaurantApplicationController::class, 'approve'])
+                ->name('applications.approve');
+
+            Route::patch('/applications/{business}/reject', [\App\Http\Controllers\Platform\RestaurantApplicationController::class, 'reject'])
+                ->name('applications.reject');
+
 
             // Platform-wide payment transactions and revenue reporting.
             Route::get('/payments', [\App\Http\Controllers\Platform\PaymentController::class, 'index'])
@@ -86,6 +105,44 @@ Route::prefix('platform')->name('platform.')->group(function () {
                 ->whereNumber('payment')
                 ->name('payments.show');
 
+
+            // EES platform subscription payment verification (separate from POS payments).
+            Route::get('/subscription-payments', [\App\Http\Controllers\Platform\SubscriptionPaymentController::class, 'index'])
+                ->name('subscription-payments.index');
+
+            Route::get('/subscription-payments/{payment}', [\App\Http\Controllers\Platform\SubscriptionPaymentController::class, 'show'])
+                ->whereNumber('payment')
+                ->name('subscription-payments.show');
+
+            Route::get('/subscription-payments/{payment}/evidence', [\App\Http\Controllers\Platform\SubscriptionPaymentController::class, 'evidence'])
+                ->whereNumber('payment')
+                ->name('subscription-payments.evidence');
+
+            Route::patch('/subscription-payments/{payment}/verify', [\App\Http\Controllers\Platform\SubscriptionPaymentController::class, 'verify'])
+                ->whereNumber('payment')
+                ->name('subscription-payments.verify');
+
+            Route::patch('/subscription-payments/{payment}/reject', [\App\Http\Controllers\Platform\SubscriptionPaymentController::class, 'reject'])
+                ->whereNumber('payment')
+                ->name('subscription-payments.reject');
+
+            Route::get('/subscription-plans', [\App\Http\Controllers\Platform\SubscriptionPlanController::class, 'index'])
+                ->name('subscription-plans.index');
+
+            Route::get('/subscription-plans/create', [\App\Http\Controllers\Platform\SubscriptionPlanController::class, 'create'])
+                ->name('subscription-plans.create');
+
+            Route::post('/subscription-plans', [\App\Http\Controllers\Platform\SubscriptionPlanController::class, 'store'])
+                ->name('subscription-plans.store');
+
+            Route::get('/subscription-plans/{subscriptionPlan}/edit', [\App\Http\Controllers\Platform\SubscriptionPlanController::class, 'edit'])
+                ->name('subscription-plans.edit');
+
+            Route::put('/subscription-plans/{subscriptionPlan}', [\App\Http\Controllers\Platform\SubscriptionPlanController::class, 'update'])
+                ->name('subscription-plans.update');
+
+            Route::patch('/subscription-plans/{subscriptionPlan}/status', [\App\Http\Controllers\Platform\SubscriptionPlanController::class, 'updateStatus'])
+                ->name('subscription-plans.status');
 
             Route::get('/audit-logs', [\App\Http\Controllers\Platform\AuditLogController::class, 'index'])
                 ->name('audit-logs.index');
@@ -141,6 +198,38 @@ Route::middleware([
     SetActiveBusiness::class,
     LogUserActivity::class,
 ])->group(function () {
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Restaurant Owner Subscription Billing
+    |--------------------------------------------------------------------------
+    | These routes remain available regardless of subscription lifecycle status.
+    | Owner authorization is enforced by BillingController.
+    */
+
+    Route::prefix('billing')->name('billing.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\BillingController::class, 'index'])
+            ->name('index');
+
+        Route::get('/invoices', [\App\Http\Controllers\BillingController::class, 'invoices'])
+            ->name('invoices');
+
+        Route::get('/invoices/{invoice}', [\App\Http\Controllers\BillingController::class, 'showInvoice'])
+            ->whereNumber('invoice')
+            ->name('invoices.show');
+
+        Route::post('/invoices/{invoice}/payments', [\App\Http\Controllers\BillingController::class, 'submitPayment'])
+            ->whereNumber('invoice')
+            ->name('payments.store');
+
+        Route::get('/payments/{payment}/evidence', [\App\Http\Controllers\BillingController::class, 'downloadEvidence'])
+            ->whereNumber('payment')
+            ->name('payments.evidence');
+
+        Route::post('/subscription/cancel', [\App\Http\Controllers\BillingController::class, 'cancelSubscription'])
+            ->name('subscription.cancel');
+    });
 
     Route::post('/business/switch', [BusinessSwitchController::class, 'store'])
         ->name('business.switch');

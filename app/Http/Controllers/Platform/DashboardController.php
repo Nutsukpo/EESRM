@@ -14,8 +14,12 @@ class DashboardController extends Controller
             'restaurants' => DB::table('businesses')->count(),
             'active_restaurants' => DB::table('businesses')
                 ->where('status', 'active')->count(),
+            'pending_restaurants' => DB::table('businesses')
+                ->where('status', 'pending')->count(),
+            'rejected_restaurants' => DB::table('businesses')
+                ->where('status', 'rejected')->count(),
             'suspended_restaurants' => DB::table('businesses')
-                ->where('status', '!=', 'active')->count(),
+                ->where('status', 'suspended')->count(),
             'users' => DB::table('users')->count(),
             'owners' => DB::table('users')->where('role', 'owner')->count(),
             'orders' => DB::table('orders')->count(),

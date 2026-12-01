@@ -16,7 +16,7 @@ class RestaurantController extends Controller
     {
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:150'],
-            'status' => ['nullable', 'in:active,suspended'],
+            'status' => ['nullable', 'in:pending,active,rejected,suspended'],
         ]);
 
         $restaurants = Business::query()
@@ -87,6 +87,23 @@ class RestaurantController extends Controller
 
         $newStatus = $validated['status'];
         $oldStatus = $business->status;
+
+        if (! in_array($oldStatus, ['active', 'suspended'], true)) {
+            return back()->withErrors([
+                'status' => 'Pending and rejected applications must be handled through Restaurant Applications.',
+            ]);
+        }
+
+        if (
+            ! (
+                ($oldStatus === 'active' && $newStatus === 'suspended') ||
+                ($oldStatus === 'suspended' && $newStatus === 'active')
+            )
+        ) {
+            return back()->withErrors([
+                'status' => 'Only active restaurants can be suspended, and only suspended restaurants can be reactivated.',
+            ]);
+        }
 
         if ($oldStatus === $newStatus) {
             return back()->with('status', "Restaurant is already {$newStatus}.");

@@ -11,7 +11,7 @@ class OwnerRegistrationTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_guest_can_register_as_a_restaurant_owner(): void
+    public function test_guest_can_register_as_a_restaurant_owner_pending_approval(): void
     {
         $response = $this->post(route('register.store'), [
             'name' => 'New Restaurant Owner',
@@ -28,13 +28,13 @@ class OwnerRegistrationTest extends TestCase
 
         $this->assertNotNull($user);
         $this->assertSame('owner', $user->role);
-        $this->assertAuthenticatedAs($user);
+        $this->assertGuest();
 
         $business = Business::where('name', 'New Restaurant')->first();
 
         $this->assertNotNull($business);
         $this->assertSame($user->id, $business->created_by);
-        $this->assertSame('active', $business->status);
+        $this->assertSame('pending', $business->status);
 
         $this->assertDatabaseHas('business_user', [
             'business_id' => $business->id,
@@ -43,8 +43,10 @@ class OwnerRegistrationTest extends TestCase
             'is_default' => 1,
         ]);
 
-        $response->assertRedirect(route('dashboard'));
-        $response->assertSessionHas('active_business_id', $business->id);
+        $response->assertRedirect(route('login'));
+        $response->assertSessionHas('status');
+        $this->assertNull($business->approved_at);
+        $this->assertNull($business->approved_by);
     }
 
     public function test_registration_rejects_an_existing_user_email(): void

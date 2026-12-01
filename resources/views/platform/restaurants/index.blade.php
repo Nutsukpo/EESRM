@@ -49,7 +49,9 @@
                     <label class="form-label" for="status">Restaurant status</label>
                     <select class="form-select" id="status" name="status">
                         <option value="">All statuses</option>
+                        <option value="pending" @selected(($filters['status'] ?? '') === 'pending')>Pending</option>
                         <option value="active" @selected(($filters['status'] ?? '') === 'active')>Active</option>
+                        <option value="rejected" @selected(($filters['status'] ?? '') === 'rejected')>Rejected</option>
                         <option value="suspended" @selected(($filters['status'] ?? '') === 'suspended')>Suspended</option>
                     </select>
                 </div>
@@ -93,7 +95,7 @@
                             <td>{{ $restaurant->orders_count }}</td>
                             <td>{{ $restaurant->payments_count }}</td>
                             <td>
-                                <span class="badge {{ $restaurant->status === 'active' ? 'text-bg-success' : 'text-bg-secondary' }}">
+                                <span class="badge {{ $restaurant->status === 'active' ? 'text-bg-success' : ($restaurant->status === 'pending' ? 'text-bg-warning' : ($restaurant->status === 'rejected' ? 'text-bg-danger' : 'text-bg-secondary')) }}">
                                     {{ ucfirst($restaurant->status) }}
                                 </span>
                             </td>

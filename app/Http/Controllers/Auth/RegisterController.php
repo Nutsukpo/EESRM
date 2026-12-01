@@ -47,7 +47,7 @@ class RegisterController extends Controller
                 'email' => $validated['business_email'] ?? null,
                 'phone' => $validated['business_phone'] ?? null,
                 'address' => $validated['business_address'] ?? null,
-                'status' => 'active',
+                'status' => 'pending',
                 'created_by' => $user->id,
             ]);
 
@@ -59,13 +59,8 @@ class RegisterController extends Controller
             return $user;
         });
 
-        Auth::login($user);
-
-        $request->session()->regenerate();
-        $request->session()->put('active_business_id', $user->businesses()->firstOrFail()->id);
-
         return redirect()
-            ->route('dashboard')
-            ->with('status', 'Your restaurant account has been created successfully.');
+            ->route('login')
+            ->with('status', 'Your registration has been received. Your restaurant is pending review by EES Technologies Ghana. You will be able to sign in after your application is approved.');
     }
 }

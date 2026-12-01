@@ -50,6 +50,7 @@
                     <div class="text-secondary small mt-1">{{ $business->address ?? 'No address recorded' }}</div>
                     <div class="small text-secondary mt-2">Registered {{ $business->created_at?->format('d M Y, H:i') }}</div>
                 </div>
+                @if (in_array($business->status, ['active', 'suspended'], true))
                 <form method="POST" action="{{ route('platform.restaurants.status', $business) }}"
                       onsubmit="return confirm('Confirm this restaurant status change?');">
                     @csrf
@@ -61,8 +62,15 @@
                         <button class="btn btn-success">Activate restaurant</button>
                     @endif
                 </form>
+                @endif
             </div>
         </div>
+    </div>
+
+    <div class="mb-4">
+        <a href="{{ route('platform.subscriptions.assign', $business) }}" class="btn btn-outline-primary">
+            Manage restaurant subscription
+        </a>
     </div>
 
     <div class="row g-3 mb-4">
@@ -89,7 +97,16 @@
                 <h2 class="h5 fw-bold mb-3">Restaurant owner</h2>
                 <div class="fw-semibold">{{ $business->owner?->name ?? 'Not assigned' }}</div>
                 <div class="text-secondary">{{ $business->owner?->email ?? 'No owner email' }}</div>
-                <div class="small text-secondary mt-2">Business ID: {{ $business->id }}</div>
+                <div class="small text-secondary mt-2">Business approval details
+                Business ID: {{ $business->id }}</div>
+                @if ($business->approved_at)
+                    <div class="small text-secondary">Approved {{ $business->approved_at->format('d M Y H:i') }}</div>
+                @endif
+                @if ($business->rejection_reason)
+                    <div class="alert alert-danger mt-3 mb-0">
+                        <strong>Rejection reason:</strong> {{ $business->rejection_reason }}
+                    </div>
+                @endif
             </div></div>
         </div>
         <div class="col-xl-8">
