@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Business;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
+use App\Models\Subscription;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -25,6 +26,13 @@ class MenuAuthorizationTest extends TestCase
             'slug' => 'authorization-test-' . $owner->id,
             'status' => 'active',
             'created_by' => $owner->id,
+        ]);
+
+        Subscription::create([
+            'business_id' => $business->id,
+            'status' => 'grandfathered',
+            'grandfathered_at' => now(),
+            'grandfathered_reason' => 'Legacy restaurant fixture for feature tests.',
         ]);
 
         $owner->businesses()->attach($business->id, [

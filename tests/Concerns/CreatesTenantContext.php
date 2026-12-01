@@ -3,6 +3,7 @@
 namespace Tests\Concerns;
 
 use App\Models\Business;
+use App\Models\Subscription;
 use App\Models\User;
 
 trait CreatesTenantContext
@@ -19,6 +20,13 @@ trait CreatesTenantContext
                 'slug' => 'test-restaurant-' . $user->id,
                 'status' => 'active',
                 'created_by' => $user->id,
+            ]);
+
+            Subscription::create([
+                'business_id' => $this->testBusiness->id,
+                'status' => 'grandfathered',
+                'grandfathered_at' => now(),
+                'grandfathered_reason' => 'Legacy restaurant fixture for feature tests.',
             ]);
         }
 

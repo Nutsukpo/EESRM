@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\Business;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\Subscription;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -42,6 +43,15 @@ class MultiTenantIsolationTest extends TestCase
             'status' => 'active',
             'created_by' => $this->ownerB->id,
         ]);
+
+        foreach ([$this->businessA, $this->businessB] as $business) {
+            Subscription::create([
+                'business_id' => $business->id,
+                'status' => 'grandfathered',
+                'grandfathered_at' => now(),
+                'grandfathered_reason' => 'Legacy restaurant fixture for feature tests.',
+            ]);
+        }
 
         $this->ownerA->businesses()->attach($this->businessA->id, [
             'role' => 'owner',

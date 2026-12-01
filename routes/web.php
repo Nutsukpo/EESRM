@@ -240,8 +240,10 @@ Route::middleware([
     |--------------------------------------------------------------------------
     */
 
-    Route::get('/dashboard', [DashboardController::class, 'index'])
-        ->name('dashboard');
+    Route::middleware('subscription.active')->group(function () {
+        Route::get('/dashboard', [DashboardController::class, 'index'])
+            ->name('dashboard');
+    });
 
     /*
     |--------------------------------------------------------------------------
@@ -263,6 +265,8 @@ Route::middleware([
     | Menu Categories
     |--------------------------------------------------------------------------
     */
+
+    Route::middleware('subscription.active')->group(function () {
 
     Route::resource('categories', MenuCategoryController::class)
         ->except(['show', 'destroy'])
@@ -373,4 +377,6 @@ Route::middleware([
         '/activity-logs/{log}',
         [ActivityLogController::class, 'show']
     )->name('activity-logs.show');
-});
+
+    }); // End subscription-protected operational routes.
+}); // End authenticated restaurant routes.
