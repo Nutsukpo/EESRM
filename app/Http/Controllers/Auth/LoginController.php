@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Hash;
 use App\Models\User;
 use Illuminate\Validation\ValidationException;
@@ -26,6 +28,18 @@ class LoginController extends Controller
         ]);
 
         $remember = $request->boolean('remember');
+
+        $rateLimitKey = Str::transliterate(
+            Str::lower($credentials['email']) . '|' . $request->ip()
+        );
+
+        if (RateLimiter::tooManyAttempts($rateLimitKey, 5)) {
+            $seconds = RateLimiter::availableIn($rateLimitKey);
+
+            throw ValidationException::withMessages([
+                'email' => "Too many login attempts. Please try again in {$seconds} seconds.",
+            ]);
+        }
 
         // Only disclose application status after verifying the supplied password.
         $candidate = User::where('email', $credentials['email'])->first();
@@ -72,10 +86,14 @@ class LoginController extends Controller
         }
 
         if (! Auth::attempt($credentials + ['is_active' => true], $remember)) {
+            RateLimiter::hit($rateLimitKey, 60);
+
             throw ValidationException::withMessages([
                 'email' => 'The email or password is incorrect.',
             ]);
         }
+
+        RateLimiter::clear($rateLimitKey);
 
         $request->session()->regenerate();
 
