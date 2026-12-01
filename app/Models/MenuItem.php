@@ -14,6 +14,7 @@ class MenuItem extends Model
         'description',
         'price',
         'is_available',
+        'business_id',
     ];
 
     protected function casts(): array
@@ -32,5 +33,11 @@ class MenuItem extends Model
     public function orderItems(): HasMany
     {
         return $this->hasMany(OrderItem::class);
+    }
+
+
+    public function business(): BelongsTo
+    {
+        return $this->belongsTo(Business::class);
     }
 }

@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use Tests\Concerns\CreatesTenantContext;
+
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\User;
@@ -11,17 +13,17 @@ use Tests\TestCase;
 class CashierIsolationTest extends TestCase
 {
     use RefreshDatabase;
+    use CreatesTenantContext;
 
     private function createUser(string $role): User
     {
-        return User::factory()->create([
-            'role' => $role,
-        ]);
+        return $this->tenantUser($role);
     }
 
     private function createOrder(User $cashier, string $number): Order
     {
         return Order::create([
+            'business_id' => $this->testBusinessId(),
             'order_number' => $number,
             'cashier_id' => $cashier->id,
             'order_type' => 'takeaway',
@@ -40,6 +42,7 @@ class CashierIsolationTest extends TestCase
         string $reference
     ): Payment {
         return Payment::create([
+            'business_id' => $this->testBusinessId(),
             'order_id' => $order->id,
             'method' => 'cash',
             'amount' => 100.00,

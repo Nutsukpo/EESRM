@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ResolvesActiveBusiness;
+
 use App\Models\Payment;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -9,13 +11,15 @@ use Illuminate\Support\Facades\DB;
 
 class SalesReportController extends Controller
 {
+    use ResolvesActiveBusiness;
+
     /**
      * Only owners can access sales reports.
      */
     private function authorizeReports(): void
     {
         abort_unless(
-            auth()->user()?->role === 'owner',
+            auth()->user()?->businessRole($this->activeBusinessId()) === 'owner',
             403,
             'You are not authorized to access sales reports.'
         );
@@ -38,6 +42,7 @@ class SalesReportController extends Controller
         $end = $start->copy()->addDay();
 
         $paymentsQuery = Payment::query()
+            ->where('business_id', $this->activeBusinessId())
             ->where('status', 'completed')
             ->where('paid_at', '>=', $start)
             ->where('paid_at', '<', $end);
@@ -95,6 +100,7 @@ class SalesReportController extends Controller
         $end = $start->copy()->addMonth();
 
         $paymentsQuery = Payment::query()
+            ->where('business_id', $this->activeBusinessId())
             ->where('status', 'completed')
             ->where('paid_at', '>=', $start)
             ->where('paid_at', '<', $end);

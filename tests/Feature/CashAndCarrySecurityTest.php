@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use Tests\Concerns\CreatesTenantContext;
+
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\User;
@@ -12,15 +14,17 @@ use Tests\TestCase;
 class CashAndCarrySecurityTest extends TestCase
 {
     use RefreshDatabase;
+    use CreatesTenantContext;
 
     private function makeUser(string $role = 'cashier'): User
     {
-        return User::factory()->create(['role' => $role]);
+        return $this->tenantUser($role);
     }
 
     private function makeOrder(User $cashier, string $number): Order
     {
         return Order::create([
+            'business_id' => $this->testBusinessId(),
             'order_number' => $number,
             'cashier_id' => $cashier->id,
             'order_type' => 'takeaway',
@@ -36,6 +40,7 @@ class CashAndCarrySecurityTest extends TestCase
     private function makeMenuItem(): int
     {
         $categoryId = DB::table('menu_categories')->insertGetId([
+            'business_id' => $this->testBusinessId(),
             'name' => 'Security Test Category',
             'description' => 'Test category',
             'is_active' => true,
@@ -44,6 +49,7 @@ class CashAndCarrySecurityTest extends TestCase
         ]);
 
         return DB::table('menu_items')->insertGetId([
+            'business_id' => $this->testBusinessId(),
             'menu_category_id' => $categoryId,
             'name' => 'Security Test Meal',
             'description' => 'Test meal',
@@ -144,6 +150,7 @@ class CashAndCarrySecurityTest extends TestCase
         $order = $this->makeOrder($cashier, 'DUPLICATE-PAYMENT-ORDER');
 
         Payment::create([
+            'business_id' => $this->testBusinessId(),
             'order_id' => $order->id,
             'method' => 'cash',
             'amount' => 100,

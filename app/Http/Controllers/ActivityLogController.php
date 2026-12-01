@@ -2,18 +2,22 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ResolvesActiveBusiness;
+
 use App\Models\AuditLog;
 use Illuminate\Http\Request;
 
 class ActivityLogController extends Controller
 {
+    use ResolvesActiveBusiness;
+
     /**
      * Ensure only owners can access activity logs.
      */
     private function authorizeActivityLogs(): void
     {
         abort_unless(
-            auth()->user()?->role === 'owner',
+            auth()->user()?->businessRole($this->activeBusinessId()) === 'owner',
             403,
             'You are not authorized to access activity logs.'
         );
@@ -38,7 +42,11 @@ class ActivityLogController extends Controller
             ],
         ]);
 
-        $query = AuditLog::query()->with('user');
+        $businessId = $this->activeBusinessId();
+
+        $query = AuditLog::query()
+            ->where('business_id', $businessId)
+            ->with('user');
 
         // Search activity descriptions, actions, and affected records.
         if (!empty($validated['search'])) {
@@ -80,6 +88,7 @@ class ActivityLogController extends Controller
 
         // Available action filters.
         $actions = AuditLog::query()
+            ->where('business_id', $businessId)
             ->whereNotNull('action')
             ->where('action', '!=', '')
             ->distinct()
@@ -88,6 +97,7 @@ class ActivityLogController extends Controller
 
         // Users who have recorded activity.
         $users = AuditLog::query()
+            ->where('audit_logs.business_id', $businessId)
             ->whereNotNull('user_id')
             ->join('users', 'audit_logs.user_id', '=', 'users.id')
             ->select('users.id', 'users.name')
@@ -96,9 +106,13 @@ class ActivityLogController extends Controller
             ->get();
 
         // Activity summary.
-        $totalActivities = AuditLog::count();
+        $totalActivities = AuditLog::where(
+            'business_id',
+            $businessId
+        )->count();
 
         $todayActivities = AuditLog::query()
+            ->where('business_id', $businessId)
             ->whereDate('created_at', today())
             ->count();
 
@@ -117,6 +131,7 @@ class ActivityLogController extends Controller
     public function show(AuditLog $log)
     {
         $this->authorizeActivityLogs();
+        $this->assertSameBusiness($log);
 
         $log->load('user');
 

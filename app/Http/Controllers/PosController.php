@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ResolvesActiveBusiness;
+
 use App\Models\AuditLog;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
@@ -17,13 +19,19 @@ use Illuminate\Validation\ValidationException;
 
 class PosController extends Controller
 {
+    use ResolvesActiveBusiness;
+
     public function index(): View
     {
+        $businessId = $this->activeBusinessId();
+
         $categories = MenuCategory::query()
+            ->where('business_id', $businessId)
             ->where('is_active', true)
             ->with([
                 'menuItems' => function ($query) {
-                    $query->where('is_available', true)
+                    $query->where('business_id', $this->activeBusinessId())
+                        ->where('is_available', true)
                         ->orderBy('name');
                 },
             ])
@@ -76,12 +84,15 @@ class PosController extends Controller
             ],
         ])->validate();
 
-        $order = DB::transaction(function () use ($validated) {
+        $businessId = $this->activeBusinessId();
+
+        $order = DB::transaction(function () use ($validated, $businessId) {
             $requestedItems = collect($validated['items'])
                 ->keyBy('id');
 
             $menuItems = MenuItem::query()
                 ->with('category')
+                ->where('business_id', $businessId)
                 ->whereIn('id', $requestedItems->keys())
                 ->where('is_available', true)
                 ->lockForUpdate()
@@ -114,6 +125,7 @@ class PosController extends Controller
             }
 
             $order = Order::create([
+                'business_id' => $businessId,
                 'order_number' => 'ORD-'
                     . now()->format('ymd')
                     . '-'

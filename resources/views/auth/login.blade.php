@@ -653,6 +653,13 @@
                 </button>
             </form>
 
+            <div class="text-center mt-4">
+                <span class="muted">New to EES Restaurant Manager?</span>
+                <a href="{{ route('register') }}" class="help-link ms-1">
+                    Create Restaurant Account
+                </a>
+            </div>
+
             <div class="secure">
                 <div class="secure-icon"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i></div>
                 <div>

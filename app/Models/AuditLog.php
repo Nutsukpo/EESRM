@@ -18,6 +18,7 @@ class AuditLog extends Model
      * Attributes that can be assigned when recording an event.
      */
     protected $fillable = [
+        'business_id',
         'user_id',
         'action',
         'auditable_type',
@@ -128,7 +129,16 @@ class AuditLog extends Model
             ? request()
             : null;
 
+        $activeBusiness = app()->bound('activeBusiness')
+            ? app('activeBusiness')
+            : null;
+
+        $businessId = $record && isset($record->business_id)
+            ? $record->business_id
+            : ($activeBusiness?->id);
+
         return static::create([
+            'business_id' => $businessId,
             'user_id' => $userId ?? auth()->id(),
             'action' => $action,
             'auditable_type' => $record?->getMorphClass(),
@@ -141,5 +151,11 @@ class AuditLog extends Model
                 ? substr((string) $request->userAgent(), 0, 2000)
                 : null,
         ]);
+    }
+
+
+    public function business(): BelongsTo
+    {
+        return $this->belongsTo(Business::class);
     }
 }

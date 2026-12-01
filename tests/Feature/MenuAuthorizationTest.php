@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Business;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\User;
@@ -17,12 +18,34 @@ class MenuAuthorizationTest extends TestCase
         return User::factory()->create(['role' => $role]);
     }
 
-    private function createCategory(): MenuCategory
+    private function createBusinessFor(User $owner): Business
+    {
+        $business = Business::create([
+            'name' => 'Authorization Test Restaurant',
+            'slug' => 'authorization-test-' . $owner->id,
+            'status' => 'active',
+            'created_by' => $owner->id,
+        ]);
+
+        $owner->businesses()->attach($business->id, [
+            'role' => 'owner',
+            'is_default' => true,
+        ]);
+
+        // Supply the active business context without registering
+        // production middleware during this isolated test.
+        app()->instance('activeBusiness', $business);
+
+        return $business;
+    }
+
+    private function createCategory(?int $businessId = null): MenuCategory
     {
         return MenuCategory::create([
             'name' => 'Test Category',
             'description' => 'Authorization test',
             'is_active' => true,
+            'business_id' => $businessId,
         ]);
     }
 
@@ -34,6 +57,7 @@ class MenuAuthorizationTest extends TestCase
             'description' => 'Authorization test',
             'price' => 50,
             'is_available' => true,
+            'business_id' => $category->business_id,
         ]);
     }
 
@@ -105,7 +129,9 @@ class MenuAuthorizationTest extends TestCase
     public function test_owner_can_access_menu_management(): void
     {
         $owner = $this->createUser('owner');
-        $category = $this->createCategory();
+        $business = $this->createBusinessFor($owner);
+
+        $category = $this->createCategory($business->id);
         $item = $this->createItem($category);
 
         $this->actingAs($owner);
@@ -157,7 +183,19 @@ class MenuAuthorizationTest extends TestCase
 
     public function test_cashier_can_still_access_pos(): void
     {
-        $this->actingAs($this->createUser('cashier'))
+        $owner = $this->createUser('owner');
+        $business = $this->createBusinessFor($owner);
+
+        $cashier = $this->createUser('cashier');
+
+        $cashier->businesses()->attach($business->id, [
+            'role' => 'cashier',
+            'is_default' => true,
+        ]);
+
+        app()->instance('activeBusiness', $business);
+
+        $this->actingAs($cashier)
             ->get(route('pos.index'))
             ->assertOk();
     }

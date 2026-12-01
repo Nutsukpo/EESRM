@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use Tests\Concerns\CreatesTenantContext;
+
 use App\Models\AuditLog;
 use App\Models\Order;
 use App\Models\Payment;
@@ -13,15 +15,17 @@ use Tests\TestCase;
 class TransactionAuditTest extends TestCase
 {
     use RefreshDatabase;
+    use CreatesTenantContext;
 
     private function makeCashier(): User
     {
-        return User::factory()->create(['role' => 'cashier']);
+        return $this->tenantUser('cashier');
     }
 
     private function makeMenuItem(): int
     {
         $categoryId = DB::table('menu_categories')->insertGetId([
+            'business_id' => $this->testBusinessId(),
             'name' => 'Transaction Audit Category',
             'description' => 'Test category',
             'is_active' => true,
@@ -30,6 +34,7 @@ class TransactionAuditTest extends TestCase
         ]);
 
         return DB::table('menu_items')->insertGetId([
+            'business_id' => $this->testBusinessId(),
             'menu_category_id' => $categoryId,
             'name' => 'Transaction Audit Meal',
             'description' => 'Test meal',
@@ -43,6 +48,7 @@ class TransactionAuditTest extends TestCase
     private function makeOrder(User $cashier, string $number): Order
     {
         return Order::create([
+            'business_id' => $this->testBusinessId(),
             'order_number' => $number,
             'cashier_id' => $cashier->id,
             'order_type' => 'takeaway',

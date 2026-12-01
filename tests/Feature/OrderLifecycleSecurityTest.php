@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use Tests\Concerns\CreatesTenantContext;
+
 use App\Models\Order;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -11,15 +13,17 @@ use Tests\TestCase;
 class OrderLifecycleSecurityTest extends TestCase
 {
     use RefreshDatabase;
+    use CreatesTenantContext;
 
     private function makeCashier(): User
     {
-        return User::factory()->create(['role' => 'cashier']);
+        return $this->tenantUser('cashier');
     }
 
     private function makeOrder(User $cashier, string $status = 'pending', string $paymentStatus = 'unpaid'): Order
     {
         return Order::create([
+            'business_id' => $this->testBusinessId(),
             'order_number' => 'LIFECYCLE-' . strtoupper($status) . '-' . strtoupper($paymentStatus),
             'cashier_id' => $cashier->id,
             'order_type' => 'takeaway',
@@ -35,6 +39,7 @@ class OrderLifecycleSecurityTest extends TestCase
     private function makeMenuItem(): int
     {
         $categoryId = DB::table('menu_categories')->insertGetId([
+            'business_id' => $this->testBusinessId(),
             'name' => 'Lifecycle Test Category',
             'description' => 'Test category',
             'is_active' => true,
@@ -43,6 +48,7 @@ class OrderLifecycleSecurityTest extends TestCase
         ]);
 
         return DB::table('menu_items')->insertGetId([
+            'business_id' => $this->testBusinessId(),
             'menu_category_id' => $categoryId,
             'name' => 'Lifecycle Test Meal',
             'description' => 'Test meal',

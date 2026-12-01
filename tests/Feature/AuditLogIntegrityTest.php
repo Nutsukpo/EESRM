@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use Tests\Concerns\CreatesTenantContext;
+
 use App\Models\AuditLog;
 use App\Models\Order;
 use App\Models\User;
@@ -12,12 +14,14 @@ use Tests\TestCase;
 class AuditLogIntegrityTest extends TestCase
 {
     use RefreshDatabase;
+    use CreatesTenantContext;
 
     public function test_pos_order_creation_records_a_linked_audit_entry(): void
     {
-        $cashier = User::factory()->create(['role' => 'cashier']);
+        $cashier = $this->tenantUser('cashier');
 
         $categoryId = DB::table('menu_categories')->insertGetId([
+            'business_id' => $this->testBusinessId(),
             'name' => 'Audit Test Category',
             'description' => 'Test category',
             'is_active' => true,
@@ -26,6 +30,7 @@ class AuditLogIntegrityTest extends TestCase
         ]);
 
         $menuItemId = DB::table('menu_items')->insertGetId([
+            'business_id' => $this->testBusinessId(),
             'menu_category_id' => $categoryId,
             'name' => 'Audit Test Meal',
             'description' => 'Test meal',

@@ -22,8 +22,50 @@
         </div>
     </div>
 
-    {{-- Right: System status, user profile and logout --}}
+    {{-- Right: System status, business selector and user profile --}}
     <div class="d-flex align-items-center gap-3">
+        @auth
+            @php
+                $activeBusiness = request()->attributes->get('activeBusiness')
+                    ?? (app()->bound('activeBusiness') ? app('activeBusiness') : null);
+
+                $availableBusinesses = auth()->user()
+                    ->businesses()
+                    ->where('businesses.status', 'active')
+                    ->orderBy('businesses.name')
+                    ->get(['businesses.id', 'businesses.name']);
+            @endphp
+
+            @if ($activeBusiness && $availableBusinesses->count() > 1)
+                <form method="POST"
+                      action="{{ route('business.switch') }}"
+                      class="d-flex align-items-center">
+                    @csrf
+                    <label for="activeBusinessSelector" class="visually-hidden">
+                        Switch restaurant
+                    </label>
+                    <select name="business_id"
+                            id="activeBusinessSelector"
+                            class="form-select form-select-sm"
+                            aria-label="Switch active restaurant"
+                            onchange="this.form.submit()"
+                            style="min-width: 155px; max-width: 220px;">
+                        @foreach ($availableBusinesses as $business)
+                            <option value="{{ $business->id }}"
+                                @selected((int) $activeBusiness->id === (int) $business->id)>
+                                {{ $business->name }}
+                            </option>
+                        @endforeach
+                    </select>
+                </form>
+            @elseif ($activeBusiness)
+                <div class="d-none d-md-flex align-items-center gap-2 small text-muted">
+                    <i class="fa-solid fa-store"></i>
+                    <span>{{ $activeBusiness->name }}</span>
+                </div>
+            @endif
+        @endauth
+
         <div class="navbar-system-status d-none d-xl-flex align-items-center gap-2">
             <span class="status-indicator"></span>
             <span>System Online</span>

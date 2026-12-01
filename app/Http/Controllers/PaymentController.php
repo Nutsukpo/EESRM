@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ResolvesActiveBusiness;
+
 use App\Models\AuditLog;
 use App\Models\Order;
 use App\Models\Payment;
@@ -12,6 +14,8 @@ use Illuminate\Validation\ValidationException;
 
 class PaymentController extends Controller
 {
+    use ResolvesActiveBusiness;
+
     /**
      * Display payment history.
      * Owners see all payments; cashiers see only payments they received.
@@ -19,9 +23,11 @@ class PaymentController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
-        $isOwner = $user->role === 'owner';
+        $businessId = $this->activeBusinessId();
+        $isOwner = $user->businessRole($businessId) === 'owner';
 
         $payments = Payment::with(['order', 'receivedBy'])
+            ->where('business_id', $businessId)
             ->when(
                 !$isOwner,
                 fn ($query) => $query->where('received_by', $user->id)
@@ -77,7 +83,8 @@ class PaymentController extends Controller
                 ->with('error', 'Refunded orders cannot receive payments.');
         }
 
-        $hasCompletedPayment = Payment::where('order_id', $order->id)
+        $hasCompletedPayment = Payment::where('business_id', $this->activeBusinessId())
+            ->where('order_id', $order->id)
             ->where('status', 'completed')
             ->exists();
 
@@ -140,7 +147,8 @@ class PaymentController extends Controller
             $request
         ) {
             // Lock the order to prevent simultaneous duplicate payments.
-            $lockedOrder = Order::whereKey($order->id)
+            $lockedOrder = Order::where('business_id', $this->activeBusinessId())
+                ->whereKey($order->id)
                 ->lockForUpdate()
                 ->firstOrFail();
 
@@ -161,6 +169,9 @@ class PaymentController extends Controller
 
             // A paid order must never receive another payment.
             $hasCompletedPayment = Payment::where(
+                'business_id',
+                $this->activeBusinessId()
+            )->where(
                 'order_id',
                 $lockedOrder->id
             )
@@ -207,6 +218,7 @@ class PaymentController extends Controller
 
             // Create one completed payment for this sale.
             $payment = Payment::create([
+                'business_id' => $this->activeBusinessId(),
                 'order_id' => $lockedOrder->id,
                 'method' => $validated['method'],
                 'amount' => number_format(
@@ -241,6 +253,7 @@ class PaymentController extends Controller
 
             // Record the sale in the audit log within the same transaction.
             AuditLog::create([
+                'business_id' => $this->activeBusinessId(),
                 'user_id' => $request->user()?->id,
                 'action' => 'sale_recorded',
                 'auditable_type' => Payment::class,
@@ -312,10 +325,13 @@ class PaymentController extends Controller
     private function authorizeOrderAccess(Order $order): void
     {
         $user = auth()->user();
+        $this->assertSameBusiness($order);
+
+        $isOwner = $user?->businessRole($this->activeBusinessId()) === 'owner';
 
         abort_unless(
             $user && (
-                $user->role === 'owner'
+                $isOwner
                 || (int) $order->cashier_id === (int) $user->id
             ),
             403,
@@ -329,10 +345,13 @@ class PaymentController extends Controller
     private function authorizePaymentAccess(Payment $payment): void
     {
         $user = auth()->user();
+        $this->assertSameBusiness($payment);
+
+        $isOwner = $user?->businessRole($this->activeBusinessId()) === 'owner';
 
         abort_unless(
             $user && (
-                $user->role === 'owner'
+                $isOwner
                 || (int) $payment->received_by === (int) $user->id
             ),
             403,

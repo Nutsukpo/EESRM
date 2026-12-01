@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Business;
+
 use App\Models\AuditLog;
 use Closure;
 use Illuminate\Http\Request;
@@ -14,6 +16,24 @@ use Throwable;
 class LogUserActivity
 {
     /**
+     * Resolve the active business established by SetActiveBusiness.
+     *
+     * A null value is retained for requests that run before the
+     * active-business middleware is enabled.
+     */
+    private function activeBusinessId(Request $request): ?int
+    {
+        $business = $request->attributes->get('activeBusiness')
+            ?? (app()->bound('activeBusiness')
+                ? app('activeBusiness')
+                : null);
+
+        return $business instanceof Business
+            ? (int) $business->id
+            : null;
+    }
+
+    /**
      * Routes that should not create request-level audit entries.
      *
      * Activity log viewing is excluded to prevent recursive logging.
@@ -23,6 +43,8 @@ class LogUserActivity
     private const EXCLUDED_ROUTES = [
         'activity-logs.index',
         'activity-logs.show',
+        'platform.audit-logs.index',
+        'platform.audit-logs.show',
         'logout',
     ];
 
@@ -131,6 +153,7 @@ class LogUserActivity
 
         try {
             AuditLog::create([
+                'business_id' => $this->activeBusinessId($request),
                 'user_id' => $userId,
                 'action' => $action,
                 'auditable_type' => null,
@@ -187,6 +210,7 @@ class LogUserActivity
 
         try {
             AuditLog::create([
+                'business_id' => $this->activeBusinessId($request),
                 'user_id' => $userId,
                 'action' => 'request_exception',
                 'auditable_type' => null,

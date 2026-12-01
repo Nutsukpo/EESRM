@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ResolvesActiveBusiness;
+
 use App\Models\AuditLog;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
@@ -16,12 +18,16 @@ use Illuminate\Http\RedirectResponse;
 
 class OrderController extends Controller
 {
+    use ResolvesActiveBusiness;
+
     public function index(Request $request): View
     {
         $user = $request->user();
-        $isOwner = $user->role === 'owner';
+        $businessId = $this->activeBusinessId();
+        $isOwner = $user->businessRole($businessId) === 'owner';
 
         $orders = Order::query()
+            ->where('business_id', $businessId)
             ->with('cashier')
             ->when(
                 !$isOwner,
@@ -72,9 +78,12 @@ class OrderController extends Controller
         $order->load('items');
 
         $categories = MenuCategory::query()
+            ->where('business_id', $this->activeBusinessId())
             ->where('is_active', true)
             ->with(['menuItems' => fn ($q) =>
-                $q->where('is_available', true)->orderBy('name')
+                $q->where('business_id', $this->activeBusinessId())
+                    ->where('is_available', true)
+                    ->orderBy('name')
             ])
             ->orderBy('name')
             ->get();
@@ -99,8 +108,11 @@ class OrderController extends Controller
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:100'],
         ])->validate();
 
-        DB::transaction(function () use ($order, $validated) {
+        $businessId = $this->activeBusinessId();
+
+        DB::transaction(function () use ($order, $validated, $businessId) {
             $lockedOrder = Order::query()
+                ->where('business_id', $businessId)
                 ->lockForUpdate()
                 ->findOrFail($order->id);
 
@@ -116,6 +128,7 @@ class OrderController extends Controller
             $requestedItems = collect($validated['items'])->keyBy('id');
 
             $menuItems = MenuItem::query()
+                ->where('business_id', $businessId)
                 ->whereIn('id', $requestedItems->keys())
                 ->where('is_available', true)
                 ->lockForUpdate()
@@ -180,6 +193,7 @@ class OrderController extends Controller
             ]);
 
             AuditLog::create([
+                'business_id' => $businessId,
                 'user_id' => auth()->id(),
                 'action' => 'order_updated',
                 'auditable_type' => Order::class,
@@ -212,10 +226,13 @@ class OrderController extends Controller
     private function authorizeOrderAccess(Order $order): void
     {
         $user = auth()->user();
+        $this->assertSameBusiness($order);
+
+        $isOwner = $user?->businessRole($this->activeBusinessId()) === 'owner';
 
         abort_unless(
             $user && (
-                $user->role === 'owner'
+                $isOwner
                 || (int) $order->cashier_id === (int) $user->id
             ),
             403,

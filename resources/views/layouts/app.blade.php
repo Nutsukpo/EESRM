@@ -21,7 +21,7 @@
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
           rel="stylesheet">
 
-    <style>
+    <style>composer install
         :root {
             --ees-primary: #173b2d;
             --ees-primary-light: #245641;

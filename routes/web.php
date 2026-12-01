@@ -4,6 +4,7 @@
 use Illuminate\Support\Facades\Route;
 
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\MenuCategoryController;
 use App\Http\Controllers\MenuItemController;
@@ -15,6 +16,8 @@ use App\Http\Controllers\SalesReportController;
 use App\Http\Controllers\ActivityLogController;
 
 use App\Http\Middleware\LogUserActivity;
+use App\Http\Middleware\SetActiveBusiness;
+use App\Http\Controllers\BusinessSwitchController;
 
 /*
 |--------------------------------------------------------------------------
@@ -23,6 +26,76 @@ use App\Http\Middleware\LogUserActivity;
 */
 
 Route::redirect('/', '/login');
+
+/*
+|--------------------------------------------------------------------------
+| EES Platform Administration
+|--------------------------------------------------------------------------
+*/
+
+Route::prefix('platform')->name('platform.')->group(function () {
+    Route::get('/login', [\App\Http\Controllers\Platform\AuthController::class, 'create'])
+        ->name('login');
+
+    Route::post('/login', [\App\Http\Controllers\Platform\AuthController::class, 'store'])
+        ->name('login.store');
+
+    Route::middleware('auth')->group(function () {
+        Route::post('/logout', [\App\Http\Controllers\Platform\AuthController::class, 'destroy'])
+            ->name('logout');
+
+        Route::middleware([
+            \App\Http\Middleware\EnsureActiveUser::class,
+            \App\Http\Middleware\EnsurePlatformAdmin::class,
+            \App\Http\Middleware\LogUserActivity::class,
+        ])->group(function () {
+            Route::get('/dashboard', [\App\Http\Controllers\Platform\DashboardController::class, 'index'])
+                ->name('dashboard');
+
+            Route::get('/users', [\App\Http\Controllers\Platform\UserController::class, 'index'])
+                ->name('users.index');
+
+            Route::get('/users/{user}', [\App\Http\Controllers\Platform\UserController::class, 'show'])
+                ->name('users.show');
+
+            Route::patch('/users/{user}/status', [\App\Http\Controllers\Platform\UserController::class, 'updateStatus'])
+                ->name('users.status');
+
+            Route::get('/restaurants', [\App\Http\Controllers\Platform\RestaurantController::class, 'index'])
+                ->name('restaurants.index');
+
+            Route::get('/restaurants/{business}', [\App\Http\Controllers\Platform\RestaurantController::class, 'show'])
+                ->name('restaurants.show');
+
+            Route::patch('/restaurants/{business}/status', [\App\Http\Controllers\Platform\RestaurantController::class, 'updateStatus'])
+                ->name('restaurants.status');
+
+
+            // Platform-wide payment transactions and revenue reporting.
+            Route::get('/payments', [\App\Http\Controllers\Platform\PaymentController::class, 'index'])
+                ->name('payments.index');
+
+            // Keep static routes before the dynamic payment detail route.
+            Route::get('/payments/export', [\App\Http\Controllers\Platform\PaymentController::class, 'export'])
+                ->name('payments.export');
+
+            Route::get('/payments/revenue', [\App\Http\Controllers\Platform\PaymentController::class, 'revenue'])
+                ->name('payments.revenue');
+
+            Route::get('/payments/{payment}', [\App\Http\Controllers\Platform\PaymentController::class, 'show'])
+                ->whereNumber('payment')
+                ->name('payments.show');
+
+
+            Route::get('/audit-logs', [\App\Http\Controllers\Platform\AuditLogController::class, 'index'])
+                ->name('audit-logs.index');
+
+            Route::get('/audit-logs/{log}', [\App\Http\Controllers\Platform\AuditLogController::class, 'show'])
+                ->whereNumber('log')
+                ->name('audit-logs.show');
+        });
+    });
+});
 
 /*
 |--------------------------------------------------------------------------
@@ -36,15 +109,41 @@ Route::middleware('guest')->group(function () {
 
     Route::post('/login', [LoginController::class, 'store'])
         ->name('login.store');
+
+    Route::get('/register', [RegisterController::class, 'create'])
+        ->name('register');
+
+    Route::post('/register', [RegisterController::class, 'store'])
+        ->name('register.store');
 });
 
 /*
 |--------------------------------------------------------------------------
-| Authenticated Routes With Activity Logging
+| Authentication
 |--------------------------------------------------------------------------
 */
 
-Route::middleware(['auth', LogUserActivity::class])->group(function () {
+// Logout must remain available even when no active business is selected.
+Route::middleware('auth')->group(function () {
+    Route::post('/logout', [LoginController::class, 'destroy'])
+        ->name('logout');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Authenticated Restaurant Routes
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware([
+    'auth',
+    \App\Http\Middleware\EnsureActiveUser::class,
+    SetActiveBusiness::class,
+    LogUserActivity::class,
+])->group(function () {
+
+    Route::post('/business/switch', [BusinessSwitchController::class, 'store'])
+        ->name('business.switch');
 
     /*
     |--------------------------------------------------------------------------
@@ -54,15 +153,6 @@ Route::middleware(['auth', LogUserActivity::class])->group(function () {
 
     Route::get('/dashboard', [DashboardController::class, 'index'])
         ->name('dashboard');
-
-    /*
-    |--------------------------------------------------------------------------
-    | Authentication
-    |--------------------------------------------------------------------------
-    */
-
-    Route::post('/logout', [LoginController::class, 'destroy'])
-        ->name('logout');
 
     /*
     |--------------------------------------------------------------------------

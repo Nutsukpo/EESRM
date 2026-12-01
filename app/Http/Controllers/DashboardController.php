@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ResolvesActiveBusiness;
+
 use App\Models\Order;
 use App\Models\Payment;
 use Illuminate\Http\Request;
@@ -10,10 +12,13 @@ use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
 {
+    use ResolvesActiveBusiness;
+
     public function index(Request $request)
     {
         $user = $request->user();
-        $isOwner = $user->role === 'owner';
+        $businessId = $this->activeBusinessId();
+        $isOwner = $user->businessRole($businessId) === 'owner';
 
         $today = Carbon::today();
         $now = Carbon::now();
@@ -23,6 +28,7 @@ class DashboardController extends Controller
          * Owners see all completed payments.
          */
         $todayPayments = Payment::query()
+            ->where('business_id', $businessId)
             ->where('status', 'completed')
             ->whereBetween('paid_at', [$today, $now])
             ->when(
@@ -47,6 +53,7 @@ class DashboardController extends Controller
          * Orders are restricted by cashier_id for non-owners.
          */
         $todayOrders = Order::query()
+            ->where('business_id', $businessId)
             ->when(
                 !$isOwner,
                 fn ($query) => $query->where('cashier_id', $user->id)
@@ -72,6 +79,7 @@ class DashboardController extends Controller
             ->count();
 
         $recentOrders = Order::query()
+            ->where('business_id', $businessId)
             ->with('payments')
             ->when(
                 !$isOwner,
@@ -82,6 +90,7 @@ class DashboardController extends Controller
             ->get();
 
         $recentPayments = Payment::query()
+            ->where('business_id', $businessId)
             ->with(['order', 'receivedBy'])
             ->where('status', 'completed')
             ->when(
